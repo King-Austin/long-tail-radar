@@ -1,0 +1,89 @@
+// Prisma schema for Long Tail Radar.
+// Postgres. Host on Neon or Supabase free tier, or Railway Postgres.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Token {
+  address     String   @id
+  symbol      String?
+  name        String?
+  imageUrl    String?  @map("image_url")
+  decimals    Int?
+  coingeckoId String?  @map("coingecko_id")
+  firstSeenAt DateTime @default(now()) @map("first_seen_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  pools      Pool[]
+  watchlists Watchlist[]
+
+  @@map("tokens")
+}
+
+model Pool {
+  address        String   @id
+  tokenAddress   String   @map("token_address")
+  dex            String?
+  baseToken      String?  @map("base_token")
+  quoteToken     String?  @map("quote_token")
+  liquidityUsd   Decimal? @map("liquidity_usd") @db.Decimal(20, 2)
+  marketCapUsd   Decimal? @map("market_cap_usd") @db.Decimal(20, 2)
+  fdvUsd         Decimal? @map("fdv_usd") @db.Decimal(20, 2)
+  priceUsd       Decimal? @map("price_usd") @db.Decimal(20, 10)
+  volume24h      Decimal? @map("volume_24h") @db.Decimal(20, 2)
+  volume1h       Decimal? @map("volume_1h") @db.Decimal(20, 2)
+  priceChange1h  Decimal? @map("price_change_1h") @db.Decimal(10, 4)
+  priceChange24h Decimal? @map("price_change_24h") @db.Decimal(10, 4)
+  txns24hBuys    Int?     @map("txns_24h_buys")
+  txns24hSells   Int?     @map("txns_24h_sells")
+  createdAt      DateTime? @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  token     Token           @relation(fields: [tokenAddress], references: [address])
+  snapshots PoolSnapshot[]
+
+  @@map("pools")
+}
+
+model PoolSnapshot {
+  id          Int      @id @default(autoincrement())
+  poolAddress String   @map("pool_address")
+  volume24h   Decimal? @map("volume_24h") @db.Decimal(20, 2)
+  liquidityUsd Decimal? @map("liquidity_usd") @db.Decimal(20, 2)
+  priceUsd    Decimal? @map("price_usd") @db.Decimal(20, 10)
+  capturedAt  DateTime @default(now()) @map("captured_at")
+
+  pool Pool @relation(fields: [poolAddress], references: [address])
+
+  @@index([poolAddress, capturedAt])
+  @@map("pool_snapshots")
+}
+
+model Watchlist {
+  id             Int      @id @default(autoincrement())
+  deviceId       String   @map("device_id")
+  tokenAddress   String   @map("token_address")
+  poolAddress    String?  @map("pool_address")
+  addedPriceUsd  Decimal? @map("added_price_usd") @db.Decimal(20, 10)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  token Token @relation(fields: [tokenAddress], references: [address])
+
+  @@unique([deviceId, tokenAddress])
+  @@index([deviceId])
+  @@map("watchlists")
+}
+
+model ApiCache {
+  cacheKey  String   @id @map("cache_key")
+  payload   Json
+  fetchedAt DateTime @default(now()) @map("fetched_at")
+  expiresAt DateTime @map("expires_at")
+
+  @@map("api_cache")
+}
