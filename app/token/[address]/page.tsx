@@ -163,7 +163,7 @@ export default function TokenDetailPage() {
   if (loading && !data) {
     return (
       <main className="mx-auto max-w-7xl px-4 py-8">
-        <Link href="/" className="text-sm font-medium text-forest hover:underline">
+        <Link href="/radar" className="text-sm font-medium text-forest hover:underline">
           &larr; Back to Radar
         </Link>
         <div className="mt-8 rounded-xl border border-sand bg-cream p-8 text-center text-taupe">
@@ -176,7 +176,7 @@ export default function TokenDetailPage() {
   if (error && !data) {
     return (
       <main className="mx-auto max-w-7xl px-4 py-8">
-        <Link href="/" className="text-sm font-medium text-forest hover:underline">
+        <Link href="/radar" className="text-sm font-medium text-forest hover:underline">
           &larr; Back to Radar
         </Link>
         <div className="mt-8 rounded-xl border border-red-700/25 bg-red-700/10 p-6 text-red-900">
@@ -206,7 +206,7 @@ export default function TokenDetailPage() {
     <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Link
-          href="/"
+          href="/radar"
           className="text-sm font-medium text-forest hover:underline focus-visible:outline-2 focus-visible:outline-forest"
         >
           &larr; Back to Radar

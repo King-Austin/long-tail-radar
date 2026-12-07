@@ -55,11 +55,22 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 Long Tail Radar
               </span>
             </Link>
-            <div className="flex items-center gap-2 text-xs text-taupe">
-              <span className="hidden rounded-full border border-sand bg-cream px-2.5 py-1 font-medium text-forest sm:inline-block">
-                Solana Onchain
-              </span>
-              <span className="rounded-full border border-sand bg-cream px-2.5 py-1 font-medium text-taupe">
+            <div className="flex items-center gap-3 text-xs">
+              <nav aria-label="Main navigation" className="flex items-center gap-1 sm:gap-2">
+                <Link
+                  href="/"
+                  className="rounded-md px-2.5 py-1.5 font-medium text-taupe transition-colors hover:bg-sand/40 hover:text-ink"
+                >
+                  Overview
+                </Link>
+                <Link
+                  href="/radar"
+                  className="rounded-md bg-forest px-3 py-1.5 font-medium text-paper transition-colors hover:bg-forest-light"
+                >
+                  Live Radar
+                </Link>
+              </nav>
+              <span className="hidden rounded-full border border-sand bg-cream px-2.5 py-1 font-medium text-taupe md:inline-block">
                 Data by CoinGecko
               </span>
             </div>
