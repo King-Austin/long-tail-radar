@@ -1,96 +1,111 @@
 # Long Tail Radar
 
-A live dashboard that finds Solana long-tail tokens early and flags the risky ones, using CoinGecko onchain data.
+Live dashboard that surfaces early Solana long-tail pools and scores their risk using CoinGecko Onchain data.
 
-Built for the CoinGecko x Superteam **Long Tail** hackathon, Analytics track. Submission deadline: 15 Dec 2026, 23:59 UTC. Results: 22 Dec 2026.
-
-Live link: https://long-tail-radar-seven.vercel.app
+- **Live app**: https://tokenradar.vercel.app
+- **Track**: CoinGecko x Superteam Long Tail Hackathon (Analytics)
+- **Attribution**: Data by CoinGecko. Research tool, not financial advice.
 
 ## What it does
 
-1. **Discover** new, trending, and top Solana pools in one table, with a live **Market Pulse** strip and 1-click analytical lenses (`Safe spikes`, `Fresh & liquid`, `Thin-market alerts`).
-2. **Filter risk in plain language** with a transparent 0-100 score. Liquidity 40, volume consistency 30, pool age 15, price stability 15. The math and triggered flags are shown on the page, not hidden.
-3. **Track a short watchlist** with no login, no wallet, and no email. Add up to 20 tokens and see `% change since added`, stored in Postgres by an anonymous device id (with `localStorage` fallback).
-4. **Spot volume spikes & order flow**: 1h volume vs the 24h average hourly volume (flagged at 3x+), 24h buy/sell pressure bar, average trade size, and one-click CSV export.
+Long Tail Radar pulls live Solana pool feeds from CoinGecko, deduplicates by base token (keeping the highest-liquidity pool), and scores each pool from 0 to 100 using four public rules:
 
-No wallet connect. No trading. No AI chat. No holder analysis. A judge can open the link and test it in 30 seconds.
+- Liquidity (40 pts): under $10k = 0, $10k to $50k = 20, $50k to $250k = 32, over $250k = 40.
+- Volume consistency (30 pts): 24h volume divided by liquidity. 1x to 5x = 30, 0.1x to 1x = 18, over 10x = 15 with an inflated-volume flag.
+- Pool age (15 pts): under 1h = 0, 1h to 24h = 7, 1 to 7 days = 12, over 7 days = 15.
+- Price stability (15 pts): 24h absolute price change under 40% = 15, 40% to 80% = 7, over 80% = 0.
 
-## Tech stack
+Key views and capabilities:
 
-- Next.js 14 App Router, TypeScript, Tailwind CSS
-- Postgres + Prisma (Neon or Supabase free tier, or Railway Postgres)
-- Vercel for hosting
-- lightweight-charts for OHLCV candles
-- CoinGecko Onchain API, server-side only
+- **Overview (`/`)**: Explains the scoring formula and renders a live 5-pool Solana snapshot.
+- **Live Radar (`/radar`)**: Trending, New, Top, and Watchlist tabs with a Market Pulse summary strip, one-click lenses (`Safe spikes`, `Fresh & liquid`, `Thin-market alerts`), 24h buy/sell pressure bars, average trade size, 3x+ hourly volume spike badges, inline risk flags, 60s polling, and CSV export.
+- **Token Detail (`/token/[address]`)**: OHLCV candlestick chart (`1m`, `5m`, `1h`, `1d`), transparent risk breakdown, last 20 trades with Solscan links, and all active Solana pools sorted by liquidity.
+- **Watchlist (`/api/watchlist`)**: Tracks up to 20 tokens per anonymous device (`ltr_device_id` cookie in Postgres, with `localStorage` fallback when `DATABASE_URL` is not configured) and shows `% change since added`.
 
-## Role of the CoinGecko API
+All pools are scoped to Solana DEXes (Raydium, Orca, PumpSwap, Meteora) and Solana mint addresses, with no wallet connect, trading, or login wall.
 
-All market, pool, price, OHLCV, and trade data comes from the CoinGecko Onchain API (Pro / Analyst base: `https://pro-api.coingecko.com/api/v3/onchain`).
+## Stack
 
-Endpoints used:
+- Next.js 14 (App Router), TypeScript, Tailwind CSS
+- Prisma 5 + PostgreSQL (optional at runtime; watchlist falls back to `localStorage`)
+- `lightweight-charts` for OHLCV candlesticks
+- CoinGecko Onchain Pro API (server-side only)
 
-- `GET /networks/solana/trending_pools`
-- `GET /networks/solana/new_pools`
-- `GET /networks/solana/pools`
-- `GET /simple/networks/solana/token_price/{addresses}`
-- `GET /networks/solana/tokens/{address}`
-- `GET /networks/solana/tokens/{token_address}/pools`
-- `GET /networks/solana/pools/{address}`
-- `GET /networks/solana/pools/{pool_address}/ohlcv/{timeframe}`
-- `GET /networks/solana/pools/{pool_address}/trades`
-- `GET /onchain/search/pools?query={symbol}&network=solana`
-
-Caching: trending / new / top pools 60s, token detail 30s, OHLCV 5 min, trades 30s. On a 429 the API serves stale cache and shows "Showing cached data" instead of crashing.
-
-## How it uses Solana
-
-Every pool is filtered to the Solana network. DEXes are Solana DEXes (Raydium, Orca, PumpSwap, Meteora). Token addresses are Solana mint addresses.
-
-## Setup
+## Local setup
 
 ```bash
 cp .env.example .env.local
-# Fill in COINGECKO_API_KEY and DATABASE_URL in .env.local
+# Set COINGECKO_API_KEY (required) and DATABASE_URL (optional for local testing)
 npm install
-npx prisma db push
+npx prisma generate
 npm run dev
 ```
 
-Open http://localhost:3000
+Open http://localhost:3000 (overview) or http://localhost:3000/radar (live dashboard).
+
+If you have a PostgreSQL database configured in `DATABASE_URL`, push the schema:
+
+```bash
+npx prisma db push
+```
 
 ### Environment variables
 
-| Name | Description |
-| --- | --- |
-| `COINGECKO_API_KEY` | CoinGecko Analyst / Pro API key. Server-side only. Never commit it. |
-| `DATABASE_URL` | Postgres connection string. |
-| `NEXT_PUBLIC_APP_URL` | Public URL of the deployed app. |
+| Name | Required | Description |
+| --- | --- | --- |
+| `COINGECKO_API_KEY` | Yes | CoinGecko Analyst / Pro API key. Server-side only (`x-cg-pro-api-key`). |
+| `DATABASE_URL` | Optional | Postgres connection string for server-side watchlist persistence. |
+| `NEXT_PUBLIC_APP_URL` | Optional | Public URL of the deployment (e.g. `https://tokenradar.vercel.app`). |
 
-Never put the CoinGecko key in client code, in a public repo, or in chat. If a key leaks, rotate it in CoinGecko.
+Keep `COINGECKO_API_KEY` and `.env.local` out of git and client components.
+
+## Verification commands
+
+```bash
+node --test lib/__tests__/radar.test.ts   # Unit tests for risk scoring and spike detection
+npm run lint                              # ESLint check
+npx next build                            # Typecheck + production build
+```
+
+## API and data architecture
+
+### Internal routes
+
+- `GET /api/radar`: Queries `trending`, `new`, `top`, or `watchlist` (`addresses=...`), deduplicates by base token, applies filters/sorting, and computes `risk`, `spike`, `buyRatioPct`, and `avgTradeUsd`.
+- `GET /api/token/[address]`: Accepts `tf=1m|5m|1h|1d` and optional `pool=...`; returns token metadata, sorted Solana pools, OHLCV candles, last 20 trades, risk breakdown, and spike status.
+- `GET | POST | DELETE /api/watchlist`: Anonymous device-cookie watchlist CRUD (20-token limit).
+
+### CoinGecko Onchain integration
+
+Requests run exclusively in [lib/coingecko.ts](lib/coingecko.ts) against `https://pro-api.coingecko.com/api/v3/onchain` (`COINGECKO_USE_DEMO=1` switches to the demo base):
+
+- Pools: `/networks/solana/trending_pools`, `/networks/solana/new_pools`, `/networks/solana/pools` (60s TTL)
+- Token & pools: `/networks/solana/tokens/{address}`, `/networks/solana/tokens/{address}/pools`, `/simple/networks/solana/token_price/{addresses}` (30s TTL)
+- Pool detail & trades: `/networks/solana/pools/{address}`, `/networks/solana/pools/{pool}/trades` (30s TTL)
+- OHLCV: `/networks/solana/pools/{pool}/ohlcv/{timeframe}` with optional `?aggregate=5` (5m TTL; sorted ascending for `lightweight-charts`)
+- Search: `/search/pools?query={symbol}&network=solana` (60s TTL)
+
+On HTTP `429` or upstream errors, `fetchJson` serves the most recent cached payload and flags `cached: true` so the UI displays `"Showing cached data"`.
+
+## Repository map
+
+- `app/page.tsx` - Overview landing page with live 5-pool preview
+- `app/radar/page.tsx` - Full Radar dashboard (tabs, Market Pulse, lenses, filters, CSV export)
+- `app/token/[address]/page.tsx` - Token detail page (OHLCV chart, risk breakdown, trades, pools)
+- `app/api/radar/route.ts` - Radar aggregation, deduplication, filtering, and scoring
+- `app/api/token/[address]/route.ts` - Token detail, OHLCV, and trades endpoint
+- `app/api/watchlist/route.ts` - Device-cookie watchlist API
+- `lib/coingecko.ts` - Server-side CoinGecko Onchain client and TTL cache
+- `lib/risk.ts` - Pure 0-100 risk scoring function
+- `lib/spike.ts` - Pure 3x+ hourly volume spike detector
+- `lib/__tests__/radar.test.ts` - Unit tests for `lib/risk.ts` and `lib/spike.ts`
+- `prisma/schema.prisma` - Postgres schema (`tokens`, `pools`, `pool_snapshots`, `watchlists`, `api_cache`)
+- `CLAUDE.md` - Hackathon build context and submission checklist
 
 ## Deploy
 
 ```bash
-npx prisma db push
 npm run build
 ```
 
-Deploy to Vercel, set `COINGECKO_API_KEY` and `DATABASE_URL` in the Vercel dashboard, and set the live URL in this README.
-
-## Project structure
-
-- `app/page.tsx` - Radar table
-- `app/token/[address]/page.tsx` - Token detail
-- `app/api/radar/route.ts` - trending / new / top, with filters
-- `app/api/token/[address]/route.ts` - token + pools + trades + OHLCV
-- `app/api/watchlist/route.ts` - GET / POST / DELETE
-- `lib/coingecko.ts` - CoinGecko client, headers, retry, cache
-- `lib/risk.ts` - transparent risk score, pure function
-- `lib/spike.ts` - volume spike detector, pure function
-- `lib/db.ts` - Prisma client singleton
-- `components/RadarTable.tsx`, `TokenCard.tsx`, `RiskBadge.tsx`, `PriceChart.tsx`, `WatchlistButton.tsx`
-- `prisma/schema.prisma` - tokens, pools, pool_snapshots, watchlists, api_cache
-
-## Disclaimer
-
-Data by CoinGecko. Research tool, not financial advice.
+Deploy to Vercel, set `COINGECKO_API_KEY` (and optionally `DATABASE_URL`) in Vercel environment variables, and run `npx prisma db push` if using Postgres.
