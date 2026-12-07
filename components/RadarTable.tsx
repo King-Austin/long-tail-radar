@@ -35,7 +35,9 @@ function fmtPrice(value: string | null): string {
   if (!value) return "n/a";
   const n = Number(value);
   if (!Number.isFinite(n)) return "n/a";
-  return `$${n.toFixed(6)}`;
+  if (n >= 1) return `$${n.toFixed(4)}`;
+  if (n >= 0.0001) return `$${n.toFixed(6)}`;
+  return `$${n.toExponential(2)}`;
 }
 
 function poolAgeLabel(createdAt: string | null): string {
@@ -49,16 +51,16 @@ function poolAgeLabel(createdAt: string | null): string {
 }
 
 function changeClass(value: string | null): string {
-  if (!value) return "text-slate-300";
-  return Number(value) >= 0 ? "text-emerald-400" : "text-red-400";
+  if (!value) return "text-taupe";
+  return Number(value) >= 0 ? "text-forest font-medium" : "text-red-700 font-medium";
 }
 
 export default function RadarTable({ rows }: { rows: RadarRow[] }) {
   return (
-    <div className="overflow-x-auto rounded-lg bg-slate-900">
+    <div className="overflow-x-auto rounded-xl border border-sand bg-cream shadow-sm">
       <table className="w-full min-w-[900px] text-sm">
         <thead>
-          <tr className="border-b border-slate-800 text-left text-slate-400">
+          <tr className="border-b border-sand bg-paper/60 text-left text-xs font-semibold uppercase tracking-wide text-taupe">
             <th className="px-4 py-3">Token</th>
             <th className="px-4 py-3">Price USD</th>
             <th className="px-4 py-3">Change 1h / 24h</th>
@@ -74,38 +76,49 @@ export default function RadarTable({ rows }: { rows: RadarRow[] }) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.poolAddress} className="border-b border-slate-800 hover:bg-slate-800/50">
+            <tr key={row.poolAddress} className="border-b border-sand/70 transition-colors hover:bg-paper/70">
               <td className="px-4 py-3">
-                <Link href={`/token/${row.tokenAddress}`} className="font-medium text-emerald-400 hover:underline">
+                <Link href={`/token/${row.tokenAddress}`} className="font-semibold text-forest hover:underline">
                   {row.symbol || row.name || row.tokenAddress.slice(0, 8)}
                 </Link>
-                <div className="text-xs text-slate-400">{row.name}</div>
+                <div className="text-xs text-taupe">{row.name}</div>
               </td>
-              <td className="px-4 py-3">{fmtPrice(row.priceUsd)}</td>
-              <td className="px-4 py-3">
+              <td className="px-4 py-3 font-mono tabular-nums text-ink">{fmtPrice(row.priceUsd)}</td>
+              <td className="px-4 py-3 font-mono tabular-nums">
                 <span className={changeClass(row.priceChange1h)}>
                   {row.priceChange1h ? `${Number(row.priceChange1h).toFixed(1)}%` : "n/a"}
                 </span>
-                {" / "}
+                <span className="text-taupe"> / </span>
                 <span className={changeClass(row.priceChange24h)}>
                   {row.priceChange24h ? `${Number(row.priceChange24h).toFixed(1)}%` : "n/a"}
                 </span>
               </td>
-              <td className="px-4 py-3">{fmtUsd(row.liquidityUsd)}</td>
-              <td className="px-4 py-3">
+              <td className="px-4 py-3 font-mono tabular-nums text-ink">{fmtUsd(row.liquidityUsd)}</td>
+              <td className="px-4 py-3 font-mono tabular-nums text-ink">
                 {fmtUsd(row.marketCapUsd)} / {fmtUsd(row.fdvUsd)}
               </td>
-              <td className="px-4 py-3">{fmtUsd(row.volume24h)}</td>
+              <td className="px-4 py-3 font-mono tabular-nums text-ink">{fmtUsd(row.volume24h)}</td>
               <td className="px-4 py-3">
-                {row.spikeBadge ? <span className="rounded bg-amber-500/20 px-2 py-1 text-xs text-amber-300">{row.spikeBadge}</span> : "-"}
+                {row.spikeBadge ? (
+                  <span className="rounded-full border border-ember/25 bg-ember/10 px-2 py-0.5 text-xs font-medium text-ember">
+                    {row.spikeBadge}
+                  </span>
+                ) : (
+                  <span className="text-taupe">-</span>
+                )}
               </td>
-              <td className="px-4 py-3">{poolAgeLabel(row.poolCreatedAt)}</td>
-              <td className="px-4 py-3">{row.dex || "-"}</td>
+              <td className="px-4 py-3 font-mono tabular-nums text-taupe">{poolAgeLabel(row.poolCreatedAt)}</td>
+              <td className="px-4 py-3 capitalize text-ink">{row.dex || "-"}</td>
               <td className="px-4 py-3">
                 <RiskBadge score={row.risk.score} label={row.risk.label} />
               </td>
               <td className="px-4 py-3">
-                <WatchlistButton tokenAddress={row.tokenAddress} poolAddress={row.poolAddress} compact />
+                <WatchlistButton
+                  tokenAddress={row.tokenAddress}
+                  poolAddress={row.poolAddress}
+                  addedPriceUsd={row.priceUsd}
+                  compact
+                />
               </td>
             </tr>
           ))}

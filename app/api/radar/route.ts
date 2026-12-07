@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getNewPools, getTopPools, getTrendingPools, type PoolData } from "@/lib/coingecko";
+import { getNewPools, getTokenPools, getTopPools, getTrendingPools, type PoolData } from "@/lib/coingecko";
 import { calculateRisk } from "@/lib/risk";
 import { detectSpike } from "@/lib/spike";
 
@@ -17,14 +17,40 @@ export async function GET(req: NextRequest) {
   const query = (params.get("q") ?? "").toLowerCase();
 
   try {
-    let result;
-    if (tab === "new") result = await getNewPools();
-    else if (tab === "top") result = await getTopPools();
-    else result = await getTrendingPools();
+    let pools: PoolData[] = [];
+    let cached = false;
+    let cachedAgeMs: number | null = null;
 
-    // Watchlist tab is served by /api/watchlist on the client; here it
-    // returns trending pools so the page never breaks if called directly.
-    const pools: PoolData[] = result.data.data ?? [];
+    let watchlistSet: Set<string> | null = null;
+    if (tab === "watchlist") {
+      const rawAddresses = params.get("addresses") ?? "";
+      const addresses = rawAddresses
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 20);
+      if (addresses.length === 0) {
+        return NextResponse.json({ rows: [], cached: false, cachedAgeMs: null });
+      }
+      watchlistSet = new Set(addresses);
+      const settled = await Promise.allSettled(addresses.map((addr) => getTokenPools(addr)));
+      for (const item of settled) {
+        if (item.status === "fulfilled") {
+          cached = cached || item.value.cached;
+          if (item.value.cachedAgeMs != null) cachedAgeMs = item.value.cachedAgeMs;
+          const tokenPools = item.value.data.data ?? [];
+          if (tokenPools.length > 0) pools.push(...tokenPools);
+        }
+      }
+    } else {
+      let result;
+      if (tab === "new") result = await getNewPools();
+      else if (tab === "top") result = await getTopPools();
+      else result = await getTrendingPools();
+      pools = result.data.data ?? [];
+      cached = result.cached;
+      cachedAgeMs = result.cachedAgeMs;
+    }
 
     // Dedupe by base token address, keep only the top pool by liquidity.
     const byToken = new Map<string, PoolData>();
@@ -75,7 +101,8 @@ export async function GET(req: NextRequest) {
     });
 
     // Filters.
-    if (hideLowLiquidity) rows = rows.filter((r) => (r.liquidityUsd ?? 0) >= 5000);
+    if (watchlistSet) rows = rows.filter((r) => watchlistSet.has(r.tokenAddress));
+    if (tab !== "watchlist" && hideLowLiquidity) rows = rows.filter((r) => (r.liquidityUsd ?? 0) >= 5000);
     if (minLiquidity > 0) rows = rows.filter((r) => (r.liquidityUsd ?? 0) >= minLiquidity);
     if (minVolume > 0) rows = rows.filter((r) => (r.volume24h ?? 0) >= minVolume);
     if (dex !== "all") rows = rows.filter((r) => r.dex.toLowerCase().includes(dex.toLowerCase()));
@@ -102,7 +129,7 @@ export async function GET(req: NextRequest) {
     else if (sort === "spiking") rows.sort((a, b) => (b.spikeRatio ?? 0) - (a.spikeRatio ?? 0));
     else rows.sort(byNumber("volume24h"));
 
-    return NextResponse.json({ rows: rows.slice(0, 50), cached: result.cached, cachedAgeMs: result.cachedAgeMs });
+    return NextResponse.json({ rows: rows.slice(0, 50), cached, cachedAgeMs });
   } catch (err) {
     console.error("Radar API error", err);
     return NextResponse.json({ error: "Failed to load CoinGecko data." }, { status: 500 });

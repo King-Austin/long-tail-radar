@@ -22,15 +22,17 @@ export default function PriceChart({ candles }: { candles: Candle[] }) {
     const chart = createChart(containerRef.current, {
       width: containerRef.current.clientWidth,
       height: 320,
-      layout: { background: { color: "#0f172a" }, textColor: "#94a3b8" },
-      grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
+      layout: { background: { color: "#fbf7ef" }, textColor: "#6b6055" },
+      grid: { vertLines: { color: "#e8e0d0" }, horzLines: { color: "#e8e0d0" } },
+      rightPriceScale: { borderColor: "#d6cdb8" },
+      timeScale: { borderColor: "#d6cdb8" },
     });
     const series = chart.addCandlestickSeries({
-      upColor: "#10b981",
-      downColor: "#ef4444",
+      upColor: "#0f3d2e",
+      downColor: "#dc2626",
       borderVisible: false,
-      wickUpColor: "#10b981",
-      wickDownColor: "#ef4444",
+      wickUpColor: "#0f3d2e",
+      wickDownColor: "#dc2626",
     });
     chartRef.current = chart;
     seriesRef.current = series;
@@ -53,7 +55,7 @@ export default function PriceChart({ candles }: { candles: Candle[] }) {
   }, [candles]);
 
   if (candles.length === 0) {
-    return <p className="py-8 text-center text-slate-400">Not enough candle data yet.</p>;
+    return <p className="py-12 text-center text-sm text-taupe">Not enough candle data yet.</p>;
   }
   return <div ref={containerRef} className="w-full" />;
 }

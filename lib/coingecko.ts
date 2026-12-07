@@ -204,20 +204,30 @@ export async function getPool(address: string) {
   return fetchJson<{ data: PoolData }>(`/networks/solana/pools/${encodeURIComponent(address)}`, TTL.token);
 }
 
-export async function getPoolOhlcv(poolAddress: string, timeframe: OhlcvTimeframe) {
+export async function getPoolOhlcv(poolAddress: string, timeframe: OhlcvTimeframe, aggregate = 1) {
+  const aggParam = aggregate > 1 ? `?aggregate=${aggregate}` : "";
   const result = await fetchJson<{ data: { attributes: { ohlcv_list: [number, number, number, number, number, number][] } } }>(
-    `/networks/solana/pools/${encodeURIComponent(poolAddress)}/ohlcv/${timeframe}`,
+    `/networks/solana/pools/${encodeURIComponent(poolAddress)}/ohlcv/${timeframe}${aggParam}`,
     TTL.ohlcv
   );
-  const list = result.data.data.attributes.ohlcv_list ?? [];
-  const candles: OhlcvCandle[] = list.map(([time, open, high, low, close, volume]) => ({
-    time,
-    open,
-    high,
-    low,
-    close,
-    volume,
-  }));
+  const list = result.data.data?.attributes?.ohlcv_list ?? [];
+  // lightweight-charts requires strictly ascending timestamps with no duplicates.
+  const seen = new Set<number>();
+  const candles: OhlcvCandle[] = list
+    .map(([time, open, high, low, close, volume]) => ({
+      time,
+      open,
+      high,
+      low,
+      close,
+      volume,
+    }))
+    .sort((a, b) => a.time - b.time)
+    .filter((c) => {
+      if (seen.has(c.time)) return false;
+      seen.add(c.time);
+      return true;
+    });
   return { candles, cached: result.cached, cachedAgeMs: result.cachedAgeMs };
 }
 
@@ -230,7 +240,7 @@ export async function getPoolTrades(poolAddress: string) {
 
 export async function searchPools(query: string) {
   return fetchJson<PoolsResponse>(
-    `/onchain/search/pools?query=${encodeURIComponent(query)}&network=solana`,
+    `/search/pools?query=${encodeURIComponent(query)}&network=solana`,
     TTL.search
   );
 }
