@@ -6,6 +6,7 @@ import RadarTable, { type RadarRow } from "@/components/RadarTable";
 import { readLocalWatchlist, writeLocalWatchlist } from "@/components/WatchlistButton";
 
 type Tab = "trending" | "new" | "top" | "watchlist";
+type Lens = "all" | "safe_spikes" | "fresh_liquid" | "thin_market";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "trending", label: "Trending pools" },
@@ -13,6 +14,26 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "top", label: "Top pools" },
   { id: "watchlist", label: "Watchlist" },
 ];
+
+const LENSES: { id: Lens; label: string; hint: string }[] = [
+  { id: "all", label: "All pools", hint: "Default filters" },
+  { id: "safe_spikes", label: "Safe spikes", hint: "Risk 70+ & 3x+ volume spike" },
+  { id: "fresh_liquid", label: "Fresh & liquid", hint: "Under 24h & $10k+ liquidity" },
+  { id: "thin_market", label: "Thin-market alerts", hint: "FDV > 20x liquidity" },
+];
+
+function fmtCompactUsd(value: number | null): string {
+  if (value == null || !Number.isFinite(value)) return "n/a";
+  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
+  if (value >= 1_000) return `$${(value / 1_000).toFixed(1)}k`;
+  return `$${value.toFixed(0)}`;
+}
+
+function csvCell(val: unknown): string {
+  const s = val == null ? "" : String(val);
+  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
 
 export default function HomePage() {
   const [tab, setTab] = useState<Tab>("trending");
@@ -30,6 +51,29 @@ export default function HomePage() {
   const [poolAge, setPoolAge] = useState("any");
   const [dex, setDex] = useState("all");
   const [hideLowLiquidity, setHideLowLiquidity] = useState(true);
+  const [lens, setLens] = useState<Lens>("all");
+  const [addedPrices, setAddedPrices] = useState<Record<string, string | null>>({});
+
+  const applyLens = (next: Lens) => {
+    setLens(next);
+    if (next === "all") {
+      setPoolAge("any");
+      setMinLiquidity("5000");
+      setSort("volume24h");
+    } else if (next === "safe_spikes") {
+      setPoolAge("any");
+      setMinLiquidity("5000");
+      setSort("spiking");
+    } else if (next === "fresh_liquid") {
+      setPoolAge("24h");
+      setMinLiquidity("10000");
+      setSort("poolAge");
+    } else if (next === "thin_market") {
+      setPoolAge("any");
+      setMinLiquidity("0");
+      setSort("volume24h");
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -47,13 +91,19 @@ export default function HomePage() {
       });
 
       if (tab === "watchlist") {
-        let addresses = readLocalWatchlist().map((i) => i.tokenAddress);
+        const localItems = readLocalWatchlist();
+        const priceMap: Record<string, string | null> = {};
+        for (const item of localItems) priceMap[item.tokenAddress] = item.addedPriceUsd;
+        let addresses = localItems.map((i) => i.tokenAddress);
         // Also check Postgres watchlist if configured.
         const wlRes = await fetch("/api/watchlist").catch(() => null);
         if (wlRes?.ok) {
           const wlJson = await wlRes.json().catch(() => null);
           if (wlJson && !wlJson.dbUnavailable && Array.isArray(wlJson.items) && wlJson.items.length > 0) {
             const dbAddresses = wlJson.items.map((i: { tokenAddress: string }) => i.tokenAddress);
+            for (const i of wlJson.items as { tokenAddress: string; addedPriceUsd?: string | null }[]) {
+              if (i.addedPriceUsd != null) priceMap[i.tokenAddress] = i.addedPriceUsd;
+            }
             addresses = Array.from(new Set([...dbAddresses, ...addresses]));
             // Keep local cache in sync with DB items.
             writeLocalWatchlist(
@@ -66,6 +116,7 @@ export default function HomePage() {
             );
           }
         }
+        setAddedPrices(priceMap);
         if (addresses.length === 0) {
           setRows([]);
           setCached(false);
@@ -74,6 +125,8 @@ export default function HomePage() {
           return;
         }
         params.set("addresses", addresses.join(","));
+      } else {
+        setAddedPrices({});
       }
 
       const res = await fetch(`/api/radar?${params.toString()}`);
@@ -104,7 +157,102 @@ export default function HomePage() {
     return () => clearInterval(timer);
   }, [updatedAt]);
 
-  const visibleRows = useMemo(() => rows.slice(0, 50), [rows]);
+  const visibleRows = useMemo(() => {
+    let filtered = rows;
+    if (lens === "safe_spikes") {
+      filtered = rows.filter((r) => r.risk.score >= 70 && (r.spikeRatio ?? 0) >= 3);
+    } else if (lens === "thin_market") {
+      filtered = rows.filter((r) => (r.risk.flags ?? []).includes("FDV is more than 20x liquidity"));
+    }
+    return filtered.slice(0, 50);
+  }, [rows, lens]);
+
+  const pulse = useMemo(() => {
+    const spikingCount = visibleRows.filter((r) => (r.spikeRatio ?? 0) >= 3).length;
+    const lowerRiskCount = visibleRows.filter((r) => r.risk.score >= 70).length;
+    const liqs = visibleRows
+      .map((r) => r.liquidityUsd)
+      .filter((n): n is number => n != null && Number.isFinite(n))
+      .sort((a, b) => a - b);
+    const medianLiq = liqs.length > 0 ? liqs[Math.floor(liqs.length / 2)] : null;
+    const dexVol = new Map<string, number>();
+    for (const r of visibleRows) {
+      if (!r.dex) continue;
+      dexVol.set(r.dex, (dexVol.get(r.dex) ?? 0) + (r.volume24h ?? 0));
+    }
+    let topDex = "n/a";
+    let topDexVol = -1;
+    for (const [d, v] of dexVol.entries()) {
+      if (v > topDexVol) {
+        topDex = d;
+        topDexVol = v;
+      }
+    }
+    return {
+      total: visibleRows.length,
+      spikingCount,
+      lowerRiskCount,
+      medianLiq,
+      topDex,
+    };
+  }, [visibleRows]);
+
+  const exportCsv = () => {
+    const headers = [
+      "Symbol",
+      "Name",
+      "TokenAddress",
+      "PoolAddress",
+      "DEX",
+      "PriceUSD",
+      "Change1hPct",
+      "Change24hPct",
+      "LiquidityUSD",
+      "MarketCapUSD",
+      "FDVUSD",
+      "Volume24hUSD",
+      "BuyRatioPct",
+      "AvgTradeUSD",
+      "SpikeRatio",
+      "RiskScore",
+      "RiskLabel",
+      "RiskFlags",
+    ];
+    const lines = [
+      headers.join(","),
+      ...visibleRows.map((r) =>
+        [
+          r.symbol,
+          r.name,
+          r.tokenAddress,
+          r.poolAddress,
+          r.dex,
+          r.priceUsd,
+          r.priceChange1h,
+          r.priceChange24h,
+          r.liquidityUsd,
+          r.marketCapUsd,
+          r.fdvUsd,
+          r.volume24h,
+          r.buyRatioPct,
+          r.avgTradeUsd != null ? r.avgTradeUsd.toFixed(2) : "",
+          r.spikeRatio != null ? r.spikeRatio.toFixed(2) : "",
+          r.risk.score,
+          r.risk.label,
+          (r.risk.flags ?? []).join("; "),
+        ]
+          .map(csvCell)
+          .join(",")
+      ),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `long-tail-radar-${tab}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
@@ -121,18 +269,72 @@ export default function HomePage() {
         </p>
       </header>
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        {TABS.map((t) => (
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              className={`rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-forest ${
+                tab === t.id
+                  ? "bg-forest text-paper shadow-sm"
+                  : "border border-sand bg-cream text-ink hover:bg-sand/40"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={exportCsv}
+          disabled={visibleRows.length === 0}
+          className="rounded-md border border-sand bg-cream px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-sand/40 disabled:opacity-40"
+        >
+          Export CSV ({visibleRows.length})
+        </button>
+      </div>
+
+      {/* Live Market Pulse Strip */}
+      <section className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-sand bg-cream px-4 py-3 shadow-sm">
+          <div className="text-[11px] font-medium uppercase tracking-wide text-taupe">Pools scanned</div>
+          <div className="mt-1 font-mono text-xl font-bold tabular-nums text-ink">{pulse.total}</div>
+        </div>
+        <div className="rounded-xl border border-sand bg-cream px-4 py-3 shadow-sm">
+          <div className="text-[11px] font-medium uppercase tracking-wide text-taupe">Spiking now (3x+)</div>
+          <div className="mt-1 font-mono text-xl font-bold tabular-nums text-ember">{pulse.spikingCount}</div>
+        </div>
+        <div className="rounded-xl border border-sand bg-cream px-4 py-3 shadow-sm">
+          <div className="text-[11px] font-medium uppercase tracking-wide text-taupe">Lower risk (70+)</div>
+          <div className="mt-1 font-mono text-xl font-bold tabular-nums text-forest">{pulse.lowerRiskCount}</div>
+        </div>
+        <div className="rounded-xl border border-sand bg-cream px-4 py-3 shadow-sm">
+          <div className="text-[11px] font-medium uppercase tracking-wide text-taupe">Median liq / Top DEX</div>
+          <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-ink">
+            {fmtCompactUsd(pulse.medianLiq)}{" "}
+            <span className="font-sans font-normal text-taupe">/</span>{" "}
+            <span className="capitalize">{pulse.topDex}</span>
+          </div>
+        </div>
+      </section>
+
+      {/* 1-Click Analytical Lenses */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-taupe">Lenses:</span>
+        {LENSES.map((item) => (
           <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-forest ${
-              tab === t.id
-                ? "bg-forest text-paper shadow-sm"
-                : "border border-sand bg-cream text-ink hover:bg-sand/40"
+            key={item.id}
+            type="button"
+            title={item.hint}
+            onClick={() => applyLens(item.id)}
+            className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+              lens === item.id
+                ? "border border-forest bg-forest/10 text-forest"
+                : "border border-sand bg-cream text-taupe hover:text-ink"
             }`}
           >
-            {t.label}
+            {item.label}
           </button>
         ))}
       </div>
@@ -223,7 +425,9 @@ export default function HomePage() {
             : "No pools match these filters. Try lowering the minimums."}
         </p>
       )}
-      {!loading && !error && visibleRows.length > 0 && <RadarTable rows={visibleRows} />}
+      {!loading && !error && visibleRows.length > 0 && (
+        <RadarTable rows={visibleRows} addedPrices={tab === "watchlist" ? addedPrices : undefined} />
+      )}
 
       <section className="mt-6 rounded-xl border border-sand bg-cream p-4 text-xs text-taupe shadow-sm">
         <div className="font-display text-sm font-semibold text-ink">Transparent risk score (0 to 100, higher is safer)</div>

@@ -79,6 +79,12 @@ export async function GET(req: NextRequest) {
       });
       const tokenId = pool.relationships?.base_token?.data?.id ?? "";
       const tokenAddress = tokenId.includes("_") ? tokenId.split("_").pop() ?? tokenId : tokenId;
+      const txns24hBuys = a.transactions?.h24?.buys ?? null;
+      const txns24hSells = a.transactions?.h24?.sells ?? null;
+      const totalTxns24h = (txns24hBuys ?? 0) + (txns24hSells ?? 0);
+      const buyRatioPct =
+        txns24hBuys != null && totalTxns24h > 0 ? Math.round((txns24hBuys / totalTxns24h) * 100) : null;
+      const avgTradeUsd = volume24h != null && totalTxns24h > 0 ? volume24h / totalTxns24h : null;
       return {
         poolAddress: a.address ?? pool.id,
         tokenAddress,
@@ -92,6 +98,10 @@ export async function GET(req: NextRequest) {
         marketCapUsd: a.market_cap_usd ? Number(a.market_cap_usd) : null,
         volume24h,
         volume1h,
+        txns24hBuys,
+        txns24hSells,
+        buyRatioPct,
+        avgTradeUsd,
         spikeRatio: spike.ratio,
         spikeBadge: spike.badge,
         poolCreatedAt: a.pool_created_at ?? null,

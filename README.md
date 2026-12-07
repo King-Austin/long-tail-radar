@@ -4,14 +4,14 @@ A live dashboard that finds Solana long-tail tokens early and flags the risky on
 
 Built for the CoinGecko x Superteam **Long Tail** hackathon, Analytics track. Submission deadline: 15 Dec 2026, 23:59 UTC. Results: 22 Dec 2026.
 
-Live link: _add the Vercel URL here after deploying_
+Live link: https://long-tail-radar-seven.vercel.app
 
 ## What it does
 
-1. **Discover** new, trending, and top Solana pools in one table.
-2. **Filter risk in plain language** with a transparent 0-100 score. Liquidity 40, volume consistency 30, pool age 15, price stability 15. The math is shown on the page, not hidden.
-3. **Track a short watchlist** with no login, no wallet, and no email. Add up to 20 tokens, stored in Postgres by an anonymous device id.
-4. **Spot volume spikes**: 1h volume vs the 24h average hourly volume, flagged at 3x or more.
+1. **Discover** new, trending, and top Solana pools in one table, with a live **Market Pulse** strip and 1-click analytical lenses (`Safe spikes`, `Fresh & liquid`, `Thin-market alerts`).
+2. **Filter risk in plain language** with a transparent 0-100 score. Liquidity 40, volume consistency 30, pool age 15, price stability 15. The math and triggered flags are shown on the page, not hidden.
+3. **Track a short watchlist** with no login, no wallet, and no email. Add up to 20 tokens and see `% change since added`, stored in Postgres by an anonymous device id (with `localStorage` fallback).
+4. **Spot volume spikes & order flow**: 1h volume vs the 24h average hourly volume (flagged at 3x+), 24h buy/sell pressure bar, average trade size, and one-click CSV export.
 
 No wallet connect. No trading. No AI chat. No holder analysis. A judge can open the link and test it in 30 seconds.
 
