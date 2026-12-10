@@ -76,6 +76,95 @@ export interface TradeAttributes {
   tx_hash?: string;
 }
 
+export interface TokenInfoAttributes {
+  address?: string;
+  name?: string;
+  symbol?: string;
+  gt_score?: number | string | null;
+  gt_verified?: boolean;
+  mint_authority?: string | null;
+  freeze_authority?: string | null;
+  is_honeypot?: string | null;
+  holders?: {
+    count?: number | null;
+    distribution_percentage?: { top_10?: number | string | null };
+  };
+  developer_holding_percentage?: number | string | null;
+  categories?: string[];
+  launchpad_details?: {
+    graduation_percentage?: number | string | null;
+  };
+}
+
+export interface TokenInfoResponse {
+  data: {
+    id: string;
+    type: string;
+    attributes: TokenInfoAttributes;
+  };
+}
+
+export interface TopHolderRow {
+  rank?: number;
+  address: string;
+  label?: string | null;
+  amount?: string | number;
+  percentage?: string | number;
+}
+
+export interface TopHoldersResponse {
+  data: {
+    id: string;
+    type: string;
+    attributes: {
+      last_updated_at?: string;
+      holders: TopHolderRow[];
+    };
+  };
+}
+
+export interface TopTraderRow {
+  address: string;
+  realized_pnl_usd?: string | number | null;
+  unrealized_pnl_usd?: string | number | null;
+  token_balance?: string | number | null;
+  total_buy_count?: number;
+  total_sell_count?: number;
+  total_buy_usd?: string | number | null;
+  total_sell_usd?: string | number | null;
+}
+
+export interface TopTradersResponse {
+  data: {
+    id: string;
+    type: string;
+    attributes: {
+      traders: TopTraderRow[];
+    };
+  };
+}
+
+export interface WalletTokenStat {
+  address?: string;
+  realized_pnl_usd?: string | number | null;
+  unrealized_pnl_usd?: string | number | null;
+  total_buy_usd?: string | number | null;
+  total_sell_usd?: string | number | null;
+  total_sell_count?: number;
+}
+
+export interface WalletPnlResponse {
+  data: {
+    id: string;
+    type: string;
+    attributes: {
+      total_realized_pnl_usd?: string | number | null;
+      total_tokens?: number;
+      token_stats?: WalletTokenStat[];
+    };
+  };
+}
+
 export interface OhlcvCandle {
   time: number;
   open: number;
@@ -242,5 +331,33 @@ export async function searchPools(query: string) {
   return fetchJson<PoolsResponse>(
     `/search/pools?query=${encodeURIComponent(query)}&network=solana`,
     TTL.search
+  );
+}
+
+export async function getTokenInfo(address: string) {
+  return fetchJson<TokenInfoResponse>(
+    `/networks/solana/tokens/${encodeURIComponent(address)}/info`,
+    TTL.ohlcv
+  );
+}
+
+export async function getTopHolders(address: string) {
+  return fetchJson<TopHoldersResponse>(
+    `/networks/solana/tokens/${encodeURIComponent(address)}/top_holders?holders=20`,
+    TTL.ohlcv
+  );
+}
+
+export async function getTopTraders(address: string) {
+  return fetchJson<TopTradersResponse>(
+    `/networks/solana/tokens/${encodeURIComponent(address)}/top_traders?traders=20&sort=realized_pnl_usd_desc`,
+    120_000
+  );
+}
+
+export async function getWalletPnl(address: string) {
+  return fetchJson<WalletPnlResponse>(
+    `/wallets/${encodeURIComponent(address)}/pnl?networks=solana&sort=total_buy_usd_desc&per_page=50`,
+    TTL.ohlcv
   );
 }

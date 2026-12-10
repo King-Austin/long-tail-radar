@@ -3,12 +3,20 @@ import {
   getPoolOhlcv,
   getPoolTrades,
   getToken,
+  getTokenInfo,
   getTokenPools,
+  getTopHolders,
+  getTopTraders,
+  getWalletPnl,
   type OhlcvCandle,
   type OhlcvTimeframe,
   type PoolData,
+  type WalletPnlResponse,
 } from "@/lib/coingecko";
+import { makeDecision } from "@/lib/decision";
 import { calculateRisk } from "@/lib/risk";
+import { buildSafetyInput, calculateSafety } from "@/lib/safety";
+import { buildSmartMoney, pickWallets } from "@/lib/smartMoney";
 import { detectSpike } from "@/lib/spike";
 
 export type ChartRange = "1m" | "5m" | "1h" | "1d";
@@ -90,38 +98,74 @@ export async function GET(req: NextRequest, context: { params: { address: string
     }[] = [];
     let anyCached = tokenRes.cached || poolsRes.cached;
 
-    if (topAttr?.address) {
-      const { timeframe, aggregate } = mapTimeframe(tf);
-      const [ohlcvResult, tradesResult] = await Promise.allSettled([
-        getPoolOhlcv(topAttr.address, timeframe, aggregate),
-        getPoolTrades(topAttr.address),
-      ]);
+    const [infoResult, holdersResult, tradersResult, ohlcvResult, tradesResult] = await Promise.allSettled([
+      getTokenInfo(address),
+      getTopHolders(address),
+      getTopTraders(address),
+      topAttr?.address ? getPoolOhlcv(topAttr.address, mapTimeframe(tf).timeframe, mapTimeframe(tf).aggregate) : Promise.resolve(null),
+      topAttr?.address ? getPoolTrades(topAttr.address) : Promise.resolve(null),
+    ]);
 
-      if (ohlcvResult.status === "fulfilled") {
-        candles = ohlcvResult.value.candles;
-        anyCached = anyCached || ohlcvResult.value.cached;
-      }
-
-      if (tradesResult.status === "fulfilled") {
-        anyCached = anyCached || tradesResult.value.cached;
-        const rawTrades = tradesResult.value.data.data ?? [];
-        trades = rawTrades.slice(0, 20).map((t) => {
-          const a = t.attributes;
-          const kind = (a.kind ?? "trade").toLowerCase();
-          const priceUsd = kind === "buy" ? toNum(a.price_to_in_usd) : toNum(a.price_from_in_usd);
-          return {
-            id: t.id,
-            kind,
-            priceUsd: priceUsd ?? toNum(a.price_to_in_usd) ?? toNum(a.price_from_in_usd),
-            volumeUsd: toNum(a.volume_in_usd),
-            fromAmount: toNum(a.from_token_amount),
-            toAmount: toNum(a.to_token_amount),
-            timestamp: a.block_timestamp ?? null,
-            txHash: a.tx_hash ?? null,
-          };
-        });
-      }
+    if (ohlcvResult.status === "fulfilled" && ohlcvResult.value) {
+      candles = ohlcvResult.value.candles;
+      anyCached = anyCached || ohlcvResult.value.cached;
     }
+
+    if (tradesResult.status === "fulfilled" && tradesResult.value) {
+      anyCached = anyCached || tradesResult.value.cached;
+      const rawTrades = tradesResult.value.data.data ?? [];
+      trades = rawTrades.slice(0, 20).map((t) => {
+        const a = t.attributes;
+        const kind = (a.kind ?? "trade").toLowerCase();
+        const priceUsd = kind === "buy" ? toNum(a.price_to_in_usd) : toNum(a.price_from_in_usd);
+        return {
+          id: t.id,
+          kind,
+          priceUsd: priceUsd ?? toNum(a.price_to_in_usd) ?? toNum(a.price_from_in_usd),
+          volumeUsd: toNum(a.volume_in_usd),
+          fromAmount: toNum(a.from_token_amount),
+          toAmount: toNum(a.to_token_amount),
+          timestamp: a.block_timestamp ?? null,
+          txHash: a.tx_hash ?? null,
+        };
+      });
+    }
+
+    const tokenInfoData = infoResult.status === "fulfilled" ? infoResult.value.data : null;
+    const topHoldersData = holdersResult.status === "fulfilled" ? holdersResult.value.data : null;
+    const topTradersData = tradersResult.status === "fulfilled" ? tradersResult.value.data : null;
+    if (infoResult.status === "fulfilled") anyCached = anyCached || infoResult.value.cached;
+    if (holdersResult.status === "fulfilled") anyCached = anyCached || holdersResult.value.cached;
+    if (tradersResult.status === "fulfilled") anyCached = anyCached || tradersResult.value.cached;
+
+    const safetyInput = buildSafetyInput(tokenInfoData, topHoldersData, topAttr?.address ?? null);
+    const safety = safetyInput ? calculateSafety(safetyInput) : null;
+
+    const walletsToProfile = pickWallets(topTradersData);
+    const pnls: Record<string, WalletPnlResponse | null> = {};
+    if (walletsToProfile.length > 0) {
+      const pnlResults = await Promise.allSettled(walletsToProfile.map((w) => getWalletPnl(w)));
+      walletsToProfile.forEach((w, idx) => {
+        const res = pnlResults[idx];
+        pnls[w] = res.status === "fulfilled" ? res.value.data : null;
+      });
+    }
+
+    const smartMoney = buildSmartMoney({
+      traders: topTradersData,
+      pnls,
+      holders: topHoldersData?.data.attributes.holders ?? [],
+      tokenAddress: address,
+      symbol: tokenAttr.symbol || address.slice(0, 6),
+    });
+
+    const decision = makeDecision({
+      riskScore: risk.score,
+      riskLabel: risk.label,
+      safety: safety ? { score: safety.score, flags: safety.flags } : null,
+      smartMoneyText: smartMoney.available ? smartMoney.text : null,
+      symbol: tokenAttr.symbol || undefined,
+    });
 
     const pools = sortedPools.slice(0, 10).map((p) => ({
       address: p.attributes.address,
@@ -156,6 +200,9 @@ export async function GET(req: NextRequest, context: { params: { address: string
         topDex: topPool?.relationships?.dex?.data?.id ?? null,
       },
       risk,
+      safety,
+      smartMoney,
+      decision,
       spike,
       candles,
       trades,

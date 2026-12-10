@@ -7,6 +7,10 @@ import { prisma } from "@/lib/db";
 // Limit: 20 tokens per device in the MVP.
 const MAX_WATCHLIST = 20;
 
+// Avoid 5s connection timeouts on every request when Postgres is not running locally.
+let dbUnavailableUntil = 0;
+const DB_RETRY_COOLDOWN_MS = 60_000;
+
 function getDeviceId(): string {
   const store = cookies();
   let deviceId = store.get("ltr_device_id")?.value;
@@ -20,6 +24,9 @@ function getDeviceId(): string {
 
 // GET /api/watchlist - list the device's watchlist.
 export async function GET() {
+  if (!process.env.DATABASE_URL || Date.now() < dbUnavailableUntil) {
+    return NextResponse.json({ items: [], dbUnavailable: true });
+  }
   try {
     const deviceId = getDeviceId();
     const items = await prisma.watchlist.findMany({
@@ -28,7 +35,8 @@ export async function GET() {
     });
     return NextResponse.json({ items });
   } catch {
-    // Database not configured yet: return an empty list instead of crashing.
+    // Database not configured or not running: back off for 60s instead of hanging 5s per request.
+    dbUnavailableUntil = Date.now() + DB_RETRY_COOLDOWN_MS;
     return NextResponse.json({ items: [], dbUnavailable: true });
   }
 }

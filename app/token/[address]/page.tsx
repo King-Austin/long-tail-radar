@@ -43,6 +43,57 @@ interface TokenDetailResponse {
     reasons: string[];
     flags: string[];
   };
+  safety: {
+    score: number;
+    label: string;
+    breakdown: {
+      gtScore: number;
+      authorities: number;
+      concentration: number;
+      holders: number;
+    };
+    flags: string[];
+    reasons: string[];
+    facts: {
+      gtScore: number | null;
+      gtVerified: boolean;
+      mintAuthority: string | null;
+      freezeAuthority: string | null;
+      isHoneypot: string | null;
+      holdersCount: number | null;
+      top10Pct: number | null;
+      top10PctExLp: number | null;
+      developerPct: number | null;
+      graduationPct: number | null;
+    };
+  } | null;
+  smartMoney: {
+    available: boolean;
+    verdict: string;
+    text: string;
+    score: number;
+    scanned: number;
+    realTraders: number;
+    stillHolding: number;
+    likelyBots: number;
+    neverBought: number;
+    wallets: {
+      address: string;
+      stance: string | null;
+      realizedUsd: number;
+      profile: {
+        available: boolean;
+        label?: string;
+        winRate?: number | null;
+        realizedUsd?: number | null;
+      };
+    }[];
+    reasons: string[];
+  };
+  decision: {
+    decision: "Buy" | "Watch" | "Avoid";
+    reasons: string[];
+  };
   spike: {
     ratio: number | null;
     isSpike: boolean;
@@ -194,7 +245,13 @@ export default function TokenDetailPage() {
 
   if (!data) return null;
 
-  const { token, risk, spike, candles, trades, pools } = data;
+  const { token, risk, safety, smartMoney, decision, spike, candles, trades, pools } = data;
+  const decisionBadgeClass =
+    decision.decision === "Buy"
+      ? "border-forest/30 bg-forest text-paper"
+      : decision.decision === "Watch"
+        ? "border-gold-dark/40 bg-gold/20 text-gold-dark"
+        : "border-red-700/30 bg-red-700 text-paper";
   const formulaRows = [
     { label: "Liquidity", points: risk.breakdown.liquidity, max: 40, rule: "Under $10k = 0, $10k-$50k = 20, $50k-$250k = 32, over $250k = 40" },
     { label: "Volume consistency", points: risk.breakdown.volumeConsistency, max: 30, rule: "24h vol / liquidity ratio: 1-5x = 30, 0.1-1x = 18, over 5x or under 0.1x = 5-15" },
@@ -415,6 +472,120 @@ export default function TokenDetailPage() {
             </ul>
           </div>
         </aside>
+      </section>
+
+      {/* Decision + Safety + Smart Money */}
+      <section className="mb-6 grid gap-6 lg:grid-cols-3">
+        <div className="rounded-xl border border-sand bg-cream p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-semibold text-ink">Decision log</h2>
+            <span className={`rounded-full border px-3 py-0.5 text-xs font-semibold ${decisionBadgeClass}`}>
+              {decision.decision}
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-taupe">
+            Combines risk score, safety hard gates, and smart money stance. Not financial advice.
+          </p>
+          <ul className="mt-3 space-y-1.5 text-xs text-ink">
+            {decision.reasons.map((r) => (
+              <li key={r} className="leading-relaxed">
+                &bull; {r}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="rounded-xl border border-sand bg-cream p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-semibold text-ink">Contract &amp; holder safety</h2>
+            <span className="font-mono text-lg font-bold tabular-nums text-ink">
+              {safety ? `${safety.score}/100` : "n/a"}
+            </span>
+          </div>
+          {!safety ? (
+            <p className="mt-3 text-xs text-taupe">Token safety info is unavailable for this token.</p>
+          ) : (
+            <>
+              <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                <div className="rounded-lg border border-sand bg-paper px-2.5 py-2">
+                  <div className="text-taupe">GT Score (35%)</div>
+                  <div className="font-mono font-semibold text-ink">{safety.breakdown.gtScore}/100</div>
+                </div>
+                <div className="rounded-lg border border-sand bg-paper px-2.5 py-2">
+                  <div className="text-taupe">Authorities (25%)</div>
+                  <div className="font-mono font-semibold text-ink">{safety.breakdown.authorities}/100</div>
+                </div>
+                <div className="rounded-lg border border-sand bg-paper px-2.5 py-2">
+                  <div className="text-taupe">Top 10 conc. (25%)</div>
+                  <div className="font-mono font-semibold text-ink">{safety.breakdown.concentration}/100</div>
+                </div>
+                <div className="rounded-lg border border-sand bg-paper px-2.5 py-2">
+                  <div className="text-taupe">Holders (15%)</div>
+                  <div className="font-mono font-semibold text-ink">{safety.breakdown.holders}/100</div>
+                </div>
+              </div>
+              {safety.flags.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {safety.flags.map((f) => (
+                    <span key={f} className="rounded-md border border-red-700/25 bg-red-700/10 px-2 py-0.5 text-[11px] font-medium text-red-800">
+                      {f}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <ul className="mt-3 space-y-1 text-xs text-taupe">
+                {safety.reasons.slice(0, 4).map((r) => (
+                  <li key={r}>&bull; {r}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-sand bg-cream p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-semibold text-ink">Smart money</h2>
+            <span className="rounded-full border border-sand bg-paper px-2.5 py-0.5 font-mono text-xs font-semibold capitalize text-ink">
+              {smartMoney.verdict} · {smartMoney.score}/100
+            </span>
+          </div>
+          <p className="mt-2 text-xs leading-relaxed text-ink">{smartMoney.text}</p>
+          {smartMoney.available ? (
+            <>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="rounded-lg border border-sand bg-paper py-1.5">
+                  <div className="text-taupe">Real</div>
+                  <div className="font-mono font-semibold text-ink">{smartMoney.realTraders}</div>
+                </div>
+                <div className="rounded-lg border border-sand bg-paper py-1.5">
+                  <div className="text-taupe">Holding</div>
+                  <div className="font-mono font-semibold text-forest">{smartMoney.stillHolding}</div>
+                </div>
+                <div className="rounded-lg border border-sand bg-paper py-1.5">
+                  <div className="text-taupe">Bots skipped</div>
+                  <div className="font-mono font-semibold text-taupe">{smartMoney.likelyBots}</div>
+                </div>
+              </div>
+              {smartMoney.wallets.length > 0 && (
+                <div className="mt-3 space-y-1.5 text-xs">
+                  {smartMoney.wallets.map((w) => (
+                    <div key={w.address} className="flex items-center justify-between rounded border border-sand/70 bg-paper px-2.5 py-1.5">
+                      <span className="font-mono text-[11px] text-ink">
+                        {w.address.slice(0, 4)}...{w.address.slice(-4)}
+                      </span>
+                      <span className="capitalize text-taupe">{w.profile.label?.replace("_", " ") ?? "unknown"}</span>
+                      <span className="font-medium capitalize text-forest">{w.stance ?? "-"}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="mt-2 text-xs text-taupe">
+              Top trader profiling covers tokens launched after 1 Sep 2023 (excludes wrapped SOL and stablecoins).
+            </p>
+          )}
+        </div>
       </section>
 
       {/* Recent Trades + Top Pools */}
