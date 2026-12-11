@@ -42,8 +42,9 @@ function toNum(value: string | number | null | undefined): number | null {
 }
 
 // GET /api/token/[address]?tf=1m|5m|1h|1d&pool=<optional pool address>
-export async function GET(req: NextRequest, context: { params: { address: string } }) {
-  const address = context.params.address?.trim();
+export async function GET(req: NextRequest, context: { params: Promise<{ address: string }> }) {
+  const { address: rawAddress } = await context.params;
+  const address = rawAddress?.trim();
   if (!address) {
     return NextResponse.json({ error: "Token address is required." }, { status: 400 });
   }
@@ -75,7 +76,9 @@ export async function GET(req: NextRequest, context: { params: { address: string
     const fdvUsd = toNum(topAttr?.fdv_usd ?? tokenAttr.fdv_usd);
     const marketCapUsd = toNum(topAttr?.market_cap_usd ?? tokenAttr.market_cap_usd);
 
-    const spike = detectSpike({ volume1h, volume24h });
+    const buys1h = toNum(topAttr?.transactions?.h1?.buys);
+    const sells1h = toNum(topAttr?.transactions?.h1?.sells);
+    const spike = detectSpike({ volume1h, volume24h, buys1h, sells1h, liquidityUsd });
     const risk = calculateRisk({
       liquidityUsd,
       volume24h,
@@ -83,6 +86,7 @@ export async function GET(req: NextRequest, context: { params: { address: string
       priceChange24hPct: priceChange24h,
       fdvUsd,
       spikeRatio: spike.ratio,
+      organicStatus: spike.organicStatus,
     });
 
     let candles: OhlcvCandle[] = [];

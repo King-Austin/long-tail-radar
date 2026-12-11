@@ -1,0 +1,8 @@
+{
+  "name": "@long-tail-radar/core",
+  "version": "0.1.0",
+  "description": "Pure TypeScript Solana long-tail risk scoring, volume spike, wash-trade detection, and on-chain due diligence helpers.",
+  "main": "index.ts",
+  "types": "index.ts",
+  "license": "MIT"
+}

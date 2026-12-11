@@ -11,8 +11,8 @@ const MAX_WATCHLIST = 20;
 let dbUnavailableUntil = 0;
 const DB_RETRY_COOLDOWN_MS = 60_000;
 
-function getDeviceId(): string {
-  const store = cookies();
+async function getDeviceId(): Promise<string> {
+  const store = await cookies();
   let deviceId = store.get("ltr_device_id")?.value;
   if (!deviceId) {
     deviceId = crypto.randomUUID();
@@ -28,7 +28,7 @@ export async function GET() {
     return NextResponse.json({ items: [], dbUnavailable: true });
   }
   try {
-    const deviceId = getDeviceId();
+    const deviceId = await getDeviceId();
     const items = await prisma.watchlist.findMany({
       where: { deviceId },
       orderBy: { createdAt: "desc" },
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     if (!tokenAddress) {
       return NextResponse.json({ error: "tokenAddress is required." }, { status: 400 });
     }
-    const deviceId = getDeviceId();
+    const deviceId = await getDeviceId();
     const count = await prisma.watchlist.count({ where: { deviceId } });
     if (count >= MAX_WATCHLIST) {
       return NextResponse.json({ error: `Watchlist is limited to ${MAX_WATCHLIST} tokens.` }, { status: 400 });
@@ -86,7 +86,7 @@ export async function DELETE(req: NextRequest) {
     if (!tokenAddress) {
       return NextResponse.json({ error: "tokenAddress is required." }, { status: 400 });
     }
-    const deviceId = getDeviceId();
+    const deviceId = await getDeviceId();
     await prisma.watchlist.deleteMany({ where: { deviceId, tokenAddress } });
     return NextResponse.json({ ok: true });
   } catch (err) {

@@ -17,6 +17,8 @@ export interface RiskInput {
   fdvUsd?: number | null;
   /** Volume spike ratio, 1h volume vs 24h average hourly volume. */
   spikeRatio?: number | null;
+  /** Organic vs wash-suspect classification from detectSpike. */
+  organicStatus?: "organic" | "wash_suspect" | "unknown";
 }
 
 export interface RiskBreakdown {
@@ -110,6 +112,10 @@ export function calculateRisk(input: RiskInput, now = new Date()): RiskResult {
   if (input.spikeRatio != null && input.spikeRatio >= 3) {
     flags.push("Volume spike over 3x hourly average");
     reasons.push(`Volume in the last hour is ${input.spikeRatio.toFixed(1)}x the 24h hourly average.`);
+  }
+  if (input.organicStatus === "wash_suspect") {
+    flags.push("Wash-like volume anomaly");
+    reasons.push("1h volume exceeds 2x pool liquidity with near-1:1 buy/sell counts, suggesting possible wash trading.");
   }
   if (
     input.volume24h != null &&

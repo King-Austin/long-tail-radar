@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import PriceChart, { type Candle } from "@/components/PriceChart";
+import { LiveTradeTape } from "@/components/LiveTradeTape";
 import RiskBadge from "@/components/RiskBadge";
 import WatchlistButton from "@/components/WatchlistButton";
 
@@ -408,6 +409,13 @@ export default function TokenDetailPage() {
             </div>
           </div>
           <PriceChart candles={candles} />
+          <div className="mt-4">
+            <LiveTradeTape
+              address={token.address}
+              poolAddress={token.topPoolAddress}
+              initialTrades={data.trades}
+            />
+          </div>
         </div>
 
         {/* Transparent Risk Score Panel */}

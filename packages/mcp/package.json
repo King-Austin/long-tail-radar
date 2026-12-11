@@ -1,0 +1,10 @@
+{
+  "name": "long-tail-radar-mcp",
+  "version": "0.1.0",
+  "description": "Model Context Protocol (MCP) server for Long-Tail Radar Solana token & portfolio risk analysis.",
+  "type": "module",
+  "bin": {
+    "long-tail-radar-mcp": "./index.mjs"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,17 @@
+# Long-Tail Radar
+
+> Solana long-tail token discovery, transparent 0-100 risk scoring, wash-trade detection, and portfolio risk auditing powered by CoinGecko Onchain API.
+
+## Base URL
+- Production: https://long-tail-radar-seven.vercel.app
+- OpenAPI Spec: /api/openapi.json
+
+## Endpoints
+- `GET /api/radar?tab=trending|new|top|watchlist&minLiquidity=5000&sort=volume24h`
+  Returns deduped Solana pools with transparent 0-100 risk scores, 3x+ volume spike badges, and wash-trade/organic volume status.
+- `GET /api/token/{address}?tf=1m|5m|1h|1d`
+  Returns token metadata, OHLCV candles, recent trades, 0-100 risk breakdown, organic volume check, on-chain safety gates, and smart-money verdict.
+- `GET /api/token/{address}/stream`
+  Server-Sent Events (SSE) stream of live trades and buy/sell pressure.
+- `GET /api/portfolio?wallet={solana_pubkey}`
+  Audits a Solana wallet's SPL token holdings with 0-100 risk scores and spike/wash-trade flags.

@@ -80,8 +80,12 @@ Show the math, do not hide it. Implemented in `lib/risk.ts`, pure function, unit
 - Labels: 70 to 100 = Lower risk, 40 to 69 = Medium risk, 0 to 39 = High risk.
 - Flags, always shown: "Low liquidity", "New pool under 1h", "FDV is more than 20x liquidity", "Volume spike over 3x hourly average".
 
-### Volume spike detector
+### Volume spike detector & organic volume check
 For each pool, compare volume in the last 1h to the average hourly volume over the last 24h. Spike if ratio is 3x or more, show badge "3.4x spike". Sort option: "Spiking now". Implemented in `lib/spike.ts`, `SPIKE_THRESHOLD = 3`.
+Also classifies `organicStatus` (`organic` | `wash_suspect` | `unknown`) using 1h volume-to-liquidity (>2x) and 1h buy/sell transaction balance (`0.85–1.18`), surfacing a `"Wash-like volume anomaly"` flag in `lib/risk.ts` when detected.
+
+### Live trade tape & Buy/Sell pressure
+Server-Sent Events (SSE) endpoint at `app/api/token/[address]/stream/route.ts` polls `getPoolTrades` every 5s server-side (keeping `COINGECKO_API_KEY` private) and streams trades to `components/LiveTradeTape.tsx` on `/token/[address]`, rendering a live **Buy vs. Sell Pressure** bar and recent trade tape.
 
 ### Watchlist, no login
 Add / remove from Radar table and detail page. Persist in Postgres with an anonymous device id stored in a cookie, no wallet, no email. Watchlist tab shows price, change since added, liquidity and risk. Limit to 20 tokens.
