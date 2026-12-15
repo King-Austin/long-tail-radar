@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { RadarRow } from "@/components/RadarTable";
 import { WalletConnectButton } from "@/components/WalletConnectButton";
-import HeroCube from "@/components/HeroCube";
+import CubeVideo from "@/components/CubeVideo";
 
 type ShowcaseTab = "radar" | "audit" | "sdk";
 
@@ -253,6 +253,12 @@ export default function LandingPage() {
     <div className="min-h-screen bg-paper text-ink selection:bg-forest/15">
       {/* Hero */}
       <section className="relative overflow-hidden border-b border-sand">
+        <div
+          className="pointer-events-none absolute right-0 top-6 hidden opacity-50 mix-blend-screen [filter:brightness(3)] md:block md:w-[360px] lg:w-[520px]"
+          aria-hidden="true"
+        >
+          <CubeVideo className="aspect-square" />
+        </div>
         <div className="relative mx-auto max-w-6xl px-4 pb-14 pt-12 sm:px-6 sm:pt-20">
           <div className="flex items-center justify-between gap-4">
             <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-taupe">
@@ -264,7 +270,7 @@ export default function LandingPage() {
             </span>
           </div>
 
-          <div className="mt-8 grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
+          <div className="mt-8 grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
             <div>
               <h1 className="max-w-2xl font-display text-4xl font-bold leading-[1.08] tracking-tight sm:text-6xl sm:leading-[1.02] lg:text-7xl">
                 Spot early <span className="underline decoration-gold/70 decoration-[3px] underline-offset-[10px]">Solana pools</span>
@@ -278,12 +284,11 @@ export default function LandingPage() {
                 >
                   Open Live Radar
                 </Link>
-                <WalletConnectButton variant="outline" />
+                <WalletConnectButton />
               </div>
             </div>
             <div className="max-w-sm border-l border-sand pl-5 lg:justify-self-end">
-              <HeroCube />
-              <p className="mt-5 text-sm leading-relaxed text-taupe">
+              <p className="text-sm leading-relaxed text-taupe">
                 See which new tokens have real liquidity, which ones are faking
                 volume, and how your own wallet holds up. Open the radar and
                 start checking in seconds.

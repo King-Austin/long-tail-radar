@@ -26,10 +26,8 @@ export function shortenAddress(addr: string): string {
 
 export function WalletConnectButton({
   onConnect,
-  variant = "solid",
 }: {
   onConnect?: (address: string | null) => void;
-  variant?: "solid" | "outline";
 }) {
   const [address, setAddress] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
@@ -99,11 +97,7 @@ export function WalletConnectButton({
         type="button"
         onClick={handleConnect}
         disabled={connecting}
-        className={`rounded-full px-4 py-2 text-xs font-semibold shadow-sm transition disabled:opacity-60 ${
-          variant === "outline"
-            ? "border border-sand bg-cream text-ink hover:border-forest/40 hover:text-forest"
-            : "bg-forest text-cream hover:bg-forest-light"
-        }`}
+        className="rounded-full bg-forest px-4 py-2 text-xs font-semibold text-cream shadow-sm transition hover:bg-forest-light disabled:opacity-60"
       >
         {connecting ? "Connecting..." : "Connect Wallet"}
       </button>
