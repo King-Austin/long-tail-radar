@@ -9,7 +9,7 @@ export async function GET() {
       description:
         "Solana long-tail token discovery, transparent 0-100 risk scoring, wash-trade detection, and portfolio risk auditing.",
     },
-    servers: [{ url: "https://long-tail-radar-seven.vercel.app" }],
+    servers: [{ url: "https://tailradar.vercel.app" }],
     paths: {
       "/api/radar": {
         get: {

@@ -2,7 +2,7 @@
 
 Live dashboard that surfaces early Solana long-tail pools and scores their risk using CoinGecko Onchain data.
 
-- **Live app**: https://long-tail-radar-seven.vercel.app
+- **Live app**: https://tailradar.vercel.app
 - **Track**: CoinGecko x Superteam Long Tail Hackathon (Analytics)
 - **Attribution**: Data by CoinGecko. Research tool, not financial advice.
 
@@ -55,7 +55,7 @@ npx prisma db push
 | --- | --- | --- |
 | `COINGECKO_API_KEY` | Yes | CoinGecko Analyst / Pro API key. Server-side only (`x-cg-pro-api-key`). |
 | `DATABASE_URL` | Optional | Postgres connection string for server-side watchlist persistence. |
-| `NEXT_PUBLIC_APP_URL` | Optional | Public URL of the deployment (e.g. `https://long-tail-radar-seven.vercel.app`). |
+| `NEXT_PUBLIC_APP_URL` | Optional | Public URL of the deployment (e.g. `https://tailradar.vercel.app`). |
 
 Keep `COINGECKO_API_KEY` and `.env.local` out of git and client components.
 

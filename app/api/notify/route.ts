@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     [
       {
         title: `${symbol} volume spike ${spikeRatio.toFixed(1)}x`,
-        message: `1h volume is ${spikeRatio.toFixed(1)}x the 24h hourly average. Price ${fmtUsd(body.priceUsd)}, liquidity ${fmtUsd(body.liquidityUsd)}.${risk} https://long-tail-radar-seven.vercel.app/token/${tokenAddress}`,
+        message: `1h volume is ${spikeRatio.toFixed(1)}x the 24h hourly average. Price ${fmtUsd(body.priceUsd)}, liquidity ${fmtUsd(body.liquidityUsd)}.${risk} https://tailradar.vercel.app/token/${tokenAddress}`,
       },
     ]
   );
