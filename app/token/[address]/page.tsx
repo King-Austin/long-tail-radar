@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import PriceChart, { type Candle } from "@/components/PriceChart";
 import { LiveTradeTape } from "@/components/LiveTradeTape";
 import RiskBadge from "@/components/RiskBadge";
+import AutopsyPanel from "@/components/AutopsyPanel";
 import WatchlistButton from "@/components/WatchlistButton";
 
 type Timeframe = "1m" | "5m" | "1h" | "1d";
@@ -380,6 +381,8 @@ export default function TokenDetailPage() {
           </div>
         </div>
       </section>
+
+      <AutopsyPanel address={token.address} />
 
       {/* Chart + Transparent Risk Panel */}
       <section className="mb-6 grid gap-6 lg:grid-cols-3">

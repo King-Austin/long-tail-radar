@@ -167,6 +167,48 @@ export default function HomePage() {
     return filtered.slice(0, 50);
   }, [rows, lens]);
 
+  const [spikeNote, setSpikeNote] = useState<string | null>(null);
+
+  // Send an email/Telegram alert when a 3x+ spike shows up, at most once per token per hour.
+  useEffect(() => {
+    const spiking = visibleRows.filter((r) => (r.spikeRatio ?? 0) >= 3).slice(0, 2);
+    if (spiking.length === 0) return;
+    const KEY = "ltr_notified_v1";
+    let sent: Record<string, number> = {};
+    try {
+      sent = JSON.parse(window.localStorage.getItem(KEY) ?? "{}") as Record<string, number>;
+    } catch {
+      sent = {};
+    }
+    const now = Date.now();
+    for (const r of spiking) {
+      if (now - (sent[r.tokenAddress] ?? 0) < 3_600_000) continue;
+      sent[r.tokenAddress] = now;
+      fetch("/api/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tokenAddress: r.tokenAddress,
+          symbol: r.symbol,
+          spikeRatio: r.spikeRatio,
+          priceUsd: r.priceUsd,
+          liquidityUsd: r.liquidityUsd,
+          riskScore: r.risk.score,
+        }),
+      })
+        .then((res) => res.json())
+        .then((j: { sent?: boolean }) => {
+          if (j.sent) setSpikeNote(`Spike alert sent for ${r.symbol || r.tokenAddress.slice(0, 6)}`);
+        })
+        .catch(() => undefined);
+    }
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(sent));
+    } catch {
+      // Storage blocked: next visit may re-alert, the server cooldown still holds.
+    }
+  }, [visibleRows]);
+
   const pulse = useMemo(() => {
     const spikingCount = visibleRows.filter((r) => (r.spikeRatio ?? 0) >= 3).length;
     const lowerRiskCount = visibleRows.filter((r) => r.risk.score >= 70).length;
@@ -267,6 +309,11 @@ export default function HomePage() {
           {updatedAt ? `Updated ${secondsAgo}s ago` : "Loading..."}
           {cached ? " - Showing cached data" : ""} - Data by CoinGecko
         </p>
+        {spikeNote && (
+          <p className="mt-1 inline-block rounded-full border border-gold-dark/40 bg-gold/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-gold-dark">
+            {spikeNote}
+          </p>
+        )}
       </header>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

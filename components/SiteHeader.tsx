@@ -15,8 +15,8 @@ export default function SiteHeader() {
   const idle = "text-taupe hover:bg-sand/40 hover:text-ink";
 
   return (
-    <header className="sticky top-0 z-40 border-b border-ink/10 bg-paper/85 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-4">
+    <header className="sticky top-3 z-40 mx-auto w-full max-w-5xl px-4">
+      <div className="flex h-12 items-center justify-between gap-2 rounded-full border border-sand bg-white/85 px-4 shadow-sm backdrop-blur-md sm:h-14 sm:gap-3 sm:px-5">
         <Link href="/" className="inline-flex min-w-0 items-center gap-2 sm:gap-2.5">
           <svg viewBox="0 0 32 32" className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" aria-hidden="true">
             <defs>

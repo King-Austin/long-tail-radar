@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { RadarRow } from "@/components/RadarTable";
 import { WalletConnectButton } from "@/components/WalletConnectButton";
+import HeroCube from "@/components/HeroCube";
 
 type ShowcaseTab = "radar" | "audit" | "sdk";
 
@@ -251,8 +252,8 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-paper text-ink selection:bg-forest/15">
       {/* Hero */}
-      <section className="border-b border-sand">
-        <div className="mx-auto max-w-6xl px-4 pb-14 pt-12 sm:px-6 sm:pt-20">
+      <section className="relative overflow-hidden border-b border-sand">
+        <div className="relative mx-auto max-w-6xl px-4 pb-14 pt-12 sm:px-6 sm:pt-20">
           <div className="flex items-center justify-between gap-4">
             <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-taupe">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-forest motion-reduce:animate-none" />
@@ -263,7 +264,7 @@ export default function LandingPage() {
             </span>
           </div>
 
-          <div className="mt-8 grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
+          <div className="mt-8 grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
             <div>
               <h1 className="max-w-2xl font-display text-4xl font-bold leading-[1.08] tracking-tight sm:text-6xl sm:leading-[1.02] lg:text-7xl">
                 Spot early <span className="underline decoration-gold/70 decoration-[3px] underline-offset-[10px]">Solana pools</span>
@@ -277,11 +278,12 @@ export default function LandingPage() {
                 >
                   Open Live Radar
                 </Link>
-                <WalletConnectButton />
+                <WalletConnectButton variant="outline" />
               </div>
             </div>
             <div className="max-w-sm border-l border-sand pl-5 lg:justify-self-end">
-              <p className="text-sm leading-relaxed text-taupe">
+              <HeroCube />
+              <p className="mt-5 text-sm leading-relaxed text-taupe">
                 See which new tokens have real liquidity, which ones are faking
                 volume, and how your own wallet holds up. Open the radar and
                 start checking in seconds.
@@ -556,10 +558,25 @@ export default function LandingPage() {
                 <div className="rounded-md border border-sand bg-cream p-2 font-mono text-[10px] text-taupe">
                   radar / trending
                 </div>
-                <div className="mt-2 space-y-1.5">
-                  {[0, 1, 2].map((i) => (
-                    <div key={i} className="h-5 rounded border border-sand/70 bg-cream/60" />
-                  ))}
+                <div className="mt-2 space-y-1">
+                  {previewRows.length > 0
+                    ? previewRows.slice(0, 3).map((row) => (
+                        <div
+                          key={row.tokenAddress}
+                          className="flex items-center justify-between rounded border border-sand/70 bg-cream px-2 py-0.5 text-[10px]"
+                        >
+                          <span className="max-w-[90px] truncate font-semibold text-ink">{row.symbol}</span>
+                          <span className="flex items-center gap-2 font-mono text-taupe">
+                            {fmtPrice(row.priceUsd)}
+                            <span className={`rounded-full border px-1.5 font-medium ${riskChipClass(row.risk.score)}`}>
+                              {row.risk.score}
+                            </span>
+                          </span>
+                        </div>
+                      ))
+                    : [0, 1, 2].map((i) => (
+                        <div key={i} className="h-5 animate-pulse rounded border border-sand/70 bg-cream/60" />
+                      ))}
                 </div>
               </div>
               <div className="p-4">

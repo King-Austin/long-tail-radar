@@ -102,6 +102,22 @@ On HTTP `429` or upstream errors, `fetchJson` serves the most recent cached payl
 - `prisma/schema.prisma` - Postgres schema (`tokens`, `pools`, `pool_snapshots`, `watchlists`, `api_cache`)
 - `CLAUDE.md` - Hackathon build context and submission checklist
 
+## Spike notifications
+
+The radar sends an email and/or Telegram message when a watched pool shows a 3x+ volume spike, at most once per token per hour.
+
+Set in `.env.local` (or Vercel env vars):
+
+| Name | What it is |
+| --- | --- |
+| `RESEND_API_KEY` | Resend key for email delivery. |
+| `RESEND_FROM` | Verified sender, e.g. `Spike Alerts <alerts@dynamogroup.com.ng>`. |
+| `ALERT_EMAIL_TO` | Where spike emails go. |
+| `TELEGRAM_BOT_TOKEN` | Bot token from @BotFather. |
+| `TELEGRAM_CHAT_ID` | Telegram chat to message (the user must message the bot once first). |
+
+Without these, spikes are still detected and shown in the UI; delivery is skipped.
+
 ## Deploy
 
 ```bash
